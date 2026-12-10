@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f5f5b">
+<title>Home Inventory & Warranty Tracker</title>
+<style>
+:root{
+  --bg:#f4f5f3; --card:#fff; --ink:#1d2523; --muted:#66716e; --line:#dfe4e1;
+  --brand:#1f5f5b; --brand-ink:#fff; --brand-soft:#e3f0ee;
+  --ok:#1e7a45; --ok-bg:#e2f4e8; --warn:#8a5a00; --warn-bg:#fff0cc;
+  --bad:#a62d2d; --bad-bg:#fbe3e3; --neutral:#4f5a57; --neutral-bg:#e8ecea;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--brand)}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px}
+
+/* header + search */
+header.top{position:sticky;top:0;z-index:20;background:var(--brand);color:var(--brand-ink);padding:10px 0 12px;
+  padding-top:calc(10px + env(safe-area-inset-top))}
+header.top .row{display:flex;align-items:center;gap:10px}
+header.top h1{font-size:1.05rem;margin:0 0 8px;font-weight:650}
+.search{position:relative;flex:1}
+.search input{width:100%;border:0;border-radius:12px;padding:12px 40px 12px 40px;font-size:16px;background:#fff;color:var(--ink)}
+.search .ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.search .clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted);
+  font-size:22px;line-height:1;padding:6px 10px;cursor:pointer;display:none}
+.results{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--card);color:var(--ink);border-radius:12px;
+  box-shadow:0 10px 30px rgba(0,0,0,.25);max-height:min(65vh,520px);overflow:auto;display:none}
+.results.open{display:block}
+.res{display:flex;gap:10px;justify-content:space-between;align-items:center;width:100%;text-align:left;border:0;background:none;
+  padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.res:last-child{border-bottom:0}
+.res:hover,.res:focus,.res.active{background:var(--brand-soft);outline:none}
+.res .n{font-weight:600}
+.res .s{font-size:.85rem;color:var(--muted)}
+.res-empty{padding:14px;color:var(--muted)}
+mark{background:#ffe58a;color:inherit;border-radius:3px;padding:0 1px}
+
+/* nav */
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom)}
+nav.bottom .in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:end}
+nav.bottom a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px 9px;text-decoration:none;color:var(--muted);font-size:.78rem;font-weight:600}
+nav.bottom a svg{width:24px;height:24px}
+nav.bottom a.on{color:var(--brand)}
+nav.bottom a.add{color:var(--brand);margin-top:-22px}
+nav.bottom a.add .fab{width:62px;height:62px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;
+  box-shadow:0 6px 16px rgba(31,95,91,.45);border:4px solid var(--bg)}
+nav.bottom a.add .fab svg{width:30px;height:30px}
+
+/* generic */
+main{padding-top:16px}
+h2{font-size:1.25rem;margin:4px 0 12px}
+h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:22px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.stack>*+*{margin-top:12px}
+.muted{color:var(--muted)}
+.small{font-size:.86rem}
+.big{font-size:2rem;font-weight:700;line-height:1.1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--card);
+  border-radius:12px;padding:11px 16px;font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink);min-height:44px}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.danger{color:var(--bad);border-color:#e6bcbc}
+.btn.block{display:flex;width:100%}
+.btn:disabled{opacity:.5}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.list{display:flex;flex-direction:column;gap:8px}
+.row-item{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;padding:12px 14px;text-decoration:none;color:inherit}
+.row-item:hover{border-color:var(--brand)}
+.row-item .t{font-weight:600}
+.row-item .s{font-size:.86rem;color:var(--muted)}
+.row-item .r{text-align:right;white-space:nowrap}
+.badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.78rem;font-weight:700;white-space:nowrap}
+.b-active{background:var(--ok-bg);color:var(--ok)}
+.b-soon,.b-today{background:var(--warn-bg);color:var(--warn)}
+.b-today{background:#ffd9a0;color:#7a3f00}
+.b-expired{background:var(--bad-bg);color:var(--bad)}
+.b-none,.b-unknown{background:var(--neutral-bg);color:var(--neutral)}
+.b-unknown{outline:1px dashed #9aa5a1;outline-offset:-1px}
+.gap{display:flex;align-items:center;gap:8px;background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:8px 12px;font-weight:600;margin-top:10px;text-decoration:none}
+.empty{text-align:center;color:var(--muted);padding:26px 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:600}
+.crumb{display:inline-block;margin-bottom:6px;text-decoration:none;font-weight:600}
+
+/* forms */
+label.f{display:block;font-weight:600;font-size:.9rem;margin-top:14px}
+label.f .req{color:var(--bad)}
+label.f .opt{font-weight:400;color:var(--muted)}
+.in{display:block;width:100%;margin-top:5px;padding:12px;border:1px solid #c5ceca;border-radius:10px;background:#fff;font-size:16px;min-height:46px}
+.in:focus{outline:2px solid var(--brand);outline-offset:0;border-color:var(--brand)}
+.in.err{border-color:var(--bad)}
+.errmsg{color:var(--bad);font-size:.85rem;margin-top:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rcpt-pick{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.rcpt-prev{margin-top:10px;position:relative}
+.rcpt-prev img{max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--line);display:block}
+input[type=file]{display:none}
+
+/* item detail */
+.receipt{display:block;width:100%;background:#eef1ef;border-radius:12px;overflow:hidden;border:1px solid var(--line);padding:0;cursor:zoom-in}
+.receipt img{display:block;width:100%;max-height:420px;object-fit:contain}
+.noreceipt{display:grid;place-items:center;text-align:center;min-height:130px;border:2px dashed var(--line);border-radius:12px;color:var(--muted);padding:14px}
+dl.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0}
+dl.kv dt{color:var(--muted)}
+dl.kv dd{margin:0;text-align:right;font-weight:600;word-break:break-word}
+@media(min-width:700px){.detail{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.detail>*+*{margin-top:0}}
+
+/* lightbox + dialog */
+.lb{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.92);display:flex;flex-direction:column}
+.lb{background:#0b0e0d}
+.lb .bar{display:flex;flex-direction:column;gap:8px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));color:#fff}
+.lb .bar strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb .bar .actions{flex-wrap:nowrap}
+.lb .bar .btn{min-height:42px;padding:8px 14px;flex:1}
+.lb .stage{flex:1;overflow:auto;display:grid;place-items:center;-webkit-overflow-scrolling:touch}
+.lb img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}
+.lb.zoom .stage{display:block}
+.lb.zoom img{max-width:none;max-height:none;width:200%;cursor:zoom-out}
+dialog{border:0;border-radius:16px;padding:18px;width:min(92vw,400px);box-shadow:0 20px 50px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h4{margin:0 0 6px;font-size:1.1rem}
+dialog .actions{justify-content:flex-end;margin-top:16px}
+.toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;
+  padding:10px 16px;border-radius:999px;z-index:200;font-weight:600;max-width:90vw}
+footer.foot{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);font-size:.86rem;color:var(--muted)}
+footer.foot select{width:auto;display:inline-block;min-height:36px;padding:6px 8px;margin:0 4px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <h1>🏠 Home Inventory</h1>
+    <div class="search" id="searchBox">
+      <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search items, serial numbers, rooms…" autocomplete="off" enterkeyhint="search" aria-label="Search" role="combobox" aria-expanded="false" aria-controls="results">
+      <button class="clear" id="qclear" aria-label="Clear search">×</button>
+      <div class="results" id="results" role="listbox"></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap"><main id="view"></main></div>
+
+<nav class="bottom" aria-label="Main">
+  <div class="in">
+    <a href="#/" id="nav-dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard</a>
+    <a href="#/add" class="add" id="nav-add"><span class="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>Add Item</a>
+    <a href="#/rooms" id="nav-rooms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Rooms</a>
+  </div>
+</nav>
+
+<input type="file" id="fileCamera" accept="image/*" capture="environment">
+<input type="file" id="fileUpload" accept="image/*">
+<input type="file" id="fileImport" accept="application/json">
+
+<script>
+'use strict';
+/* ============================== helpers ============================== */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+const MS_DAY = 864e5;
+
+let currency = localStorage.getItem('hi.currency') || 'SGD';
+const money = n => { try { return new Intl.NumberFormat(undefined, {style:'currency', currency}).format(n); } catch { return currency + ' ' + n.toFixed(2); } };
+
+const parseDate = s => { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return (y && m && d) ? new Date(y, m - 1, d) : null; };
+const startOfToday = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
+const fmtDate = d => d ? d.toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'}) : '—';
+function addMonths(d, n) {
+  const r = new Date(d.getFullYear(), d.getMonth() + n, 1);
+  const last = new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate();
+  r.setDate(Math.min(d.getDate(), last));
+  return r;
+}
+
+/* ============================== storage (IndexedDB) ============================== */
+let db;
+const openDB = () => new Promise((res, rej) => {
+  const rq = indexedDB.open('home-inventory', 1);
+  rq.onupgradeneeded = () => {
+    rq.result.createObjectStore('rooms', {keyPath: 'id'});
+    rq.result.createObjectStore('items', {keyPath: 'id'});
+  };
+  rq.onsuccess = () => res(rq.result);
+  rq.onerror = () => rej(rq.error);
+});
+const tx = (store, mode, fn) => new Promise((res, rej) => {
+  const t = db.transaction(store, mode);
+  const out = fn(t);
+  t.oncomplete = () => res(out && out.result !== undefined ? out.result : undefined);
+  t.onerror = t.onabort = () => rej(t.error);
+});
+const dbAll = store => new Promise((res, rej) => { const r = db.transaction(store).objectStore(store).getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const dbPut = (store, v) => tx(store, 'readwrite', t => t.objectStore(store).put(v));
+const dbDel = (store, id) => tx(store, 'readwrite', t => t.objectStore(store).delete(id));
+
+let rooms = [], items = [];
+async function load() { [rooms, items] = await Promise.all([dbAll('rooms'), dbAll('items')]); rooms.sort((a, b) => a.name.localeCompare(b.name, undefined, {sensitivity:'base'})); }
+const roomById = id => rooms.find(r => r.id === id);
+const itemById = id => items.find(i => i.id === id);
+const roomName = i => roomById(i.roomId)?.name ?? '(no room)';
+
+/* ============================== warranty logic ============================== */
+/* wKind: 'unknown' | 'none' | 'months' | 'years' */
+function warranty(item) {
+  const kind = item.wKind || 'unknown';
+  if (kind === 'none') return {status: 'No warranty', cls: 'none', note: 'Recorded as having no warranty'};
+  if (kind === 'unknown') return {status: 'Unknown', cls: 'unknown', note: 'Warranty period not entered'};
+  const v = Number(item.wValue);
+  if (!(v > 0)) return {status: 'Unknown', cls: 'unknown', note: 'Warranty length missing'};
+  const pd = parseDate(item.purchaseDate);
+  if (!pd) return {status: 'Unknown', cls: 'unknown', note: 'Purchase date missing – needed to work out expiry'};
+  const months = Math.round(kind === 'years' ? v * 12 : v);
+  const expiry = addMonths(pd, months);
+  const days = Math.round((expiry - startOfToday()) / MS_DAY);
+  let status, cls;
+  if (days < 0) { status = 'Expired'; cls = 'expired'; }
+  else if (days === 0) { status = 'Expiring today'; cls = 'today'; }
+  else if (days <= 60) { status = 'Expiring soon'; cls = 'soon'; }
+  else { status = 'Active'; cls = 'active'; }
+  return {status, cls, expiry, days, months};
+}
+const daysText = w => {
+  if (w.days === undefined) return '';
+  if (w.days === 0) return 'Expires today';
+  if (w.days === 1) return '1 day left';
+  if (w.days > 0) return `${w.days} days left`;
+  return w.days === -1 ? 'Expired 1 day ago' : `Expired ${-w.days} days ago`;
+};
+const periodText = i => {
+  if (i.wKind === 'none') return 'No warranty';
+  if (i.wKind === 'months' || i.wKind === 'years') { const v = Number(i.wValue); if (v > 0) return `${v} ${i.wKind === 'years' ? (v === 1 ? 'year' : 'years') : (v === 1 ? 'month' : 'months')}`; }
+  return 'Not entered';
+};
+const badge = w => `<span class="badge b-${w.cls}">${esc(w.status)}</span>`;
+
+/* ============================== images ============================== */
+async function shrinkImage(file, maxDim = 2200, quality = .86) {
+  try {
+    let bmp;
+    if (window.createImageBitmap) bmp = await createImageBitmap(file, {imageOrientation: 'from-image'});
+    else bmp = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(file); });
+    const w = bmp.width, h = bmp.height, k = Math.min(1, maxDim / Math.max(w, h));
+    const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', quality));
+    if (blob && blob.size < file.size) return {blob, name: (file.name || 'receipt').replace(/\.[^.]+$/, '') + '.jpg'};
+  } catch {}
+  return {blob: file, name: file.name || 'receipt'};
+}
+let urls = [];
+const blobUrl = b => { const u = URL.createObjectURL(b); urls.push(u); return u; };
+const slug = s => (s || 'item').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
+const extOf = b => ({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/heic':'heic'}[b.type] || 'jpg');
+function downloadReceipt(item) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(item.receipt);
+  a.download = `receipt-${slug(item.name)}.${extOf(item.receipt)}`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function openLightbox(item) {
+  const lb = document.createElement('div'); lb.className = 'lb';
+  const src = URL.createObjectURL(item.receipt);
+  lb.innerHTML = `<div class="bar"><strong>${esc(item.name)} – receipt</strong><span class="actions"><button class="btn" data-z>Zoom</button><button class="btn" data-d>Download</button><button class="btn" data-c>Close</button></span></div><div class="stage"><img alt="Receipt for ${esc(item.name)}" src="${src}"></div>`;
+  const close = () => { lb.remove(); URL.revokeObjectURL(src); document.removeEventListener('keydown', key); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  const zoom = () => lb.classList.toggle('zoom');
+  lb.querySelector('[data-c]').onclick = close;
+  lb.querySelector('[data-d]').onclick = () => downloadReceipt(item);
+  lb.querySelector('[data-z]').onclick = zoom;
+  lb.querySelector('img').onclick = zoom;
+  document.addEventListener('keydown', key);
+  document.body.appendChild(lb);
+}
+
+/* ============================== dialogs / toast ============================== */
+function ask({title, text = '', input, select, ok = 'OK', danger = false, cancel = true}) {
+  return new Promise(resolve => {
+    const d = document.createElement('dialog');
+    d.innerHTML = `<form method="dialog"><h4>${esc(title)}</h4>${text ? `<p class="muted" style="margin:0">${esc(text)}</p>` : ''}
+      ${input ? `<input class="in" name="v" value="${esc(input.value || '')}" placeholder="${esc(input.placeholder || '')}" maxlength="60" autocomplete="off">` : ''}
+      ${select ? `<select class="in" name="v">${select.options.map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select>` : ''}
+      <div class="actions">${cancel ? '<button class="btn" value="cancel" formnovalidate>Cancel</button>' : ''}<button class="btn ${danger ? 'danger' : 'primary'}" value="ok">${esc(ok)}</button></div></form>`;
+    document.body.appendChild(d);
+    d.addEventListener('close', () => {
+      const f = d.querySelector('[name=v]');
+      const v = d.returnValue === 'ok' ? (f ? f.value : true) : null;
+      d.remove(); resolve(v);
+    });
+    d.showModal();
+    const f = d.querySelector('input'); if (f) { f.focus(); f.select(); }
+  });
+}
+let toastT;
+function toast(msg) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
+  clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2600);
+}
+
+/* ============================== views ============================== */
+const view = $('#view');
+const itemRow = (i, extra = '') => {
+  const w = warranty(i);
+  return `<a class="row-item" href="#/item/${i.id}"><div><div class="t">${esc(i.name)}</div><div class="s">${esc(roomName(i))}${i.serial ? ' · S/N ' + esc(i.serial) : ''}${i.receipt ? ' · 🧾' : ''}</div></div>
+    <div class="r">${badge(w)}<div class="s">${i.price != null ? money(i.price) : 'No price'}</div>${extra}</div></a>`;
+};
+const sum = list => list.reduce((s, i) => s + (i.price != null ? i.price : 0), 0);
+const noPrice = list => list.filter(i => i.price == null);
+
+function viewDashboard() {
+  const total = sum(items), missing = noPrice(items).length;
+  const expiring = items.map(i => ({i, w: warranty(i)})).filter(x => x.w.days !== undefined && x.w.days >= 0 && x.w.days <= 60)
+    .sort((a, b) => a.w.days - b.w.days || a.i.name.localeCompare(b.i.name));
+  let h = `<h2>Dashboard</h2>
+  <div class="card">
+    <div class="muted small">Total recorded purchase value</div>
+    <div class="big">${money(total)}</div>
+    <div class="muted small">${items.length} item${items.length === 1 ? '' : 's'} in ${rooms.length} room${rooms.length === 1 ? '' : 's'} · ${items.length - missing} with a price</div>
+    ${missing ? `<a class="gap" href="#/list/noprice">⚠ ${missing} item${missing === 1 ? ' has' : 's have'} no price entered – total may be understated</a>` : (items.length ? '<div class="small" style="color:var(--ok);margin-top:8px;font-weight:600">✓ Every item has a price</div>' : '')}
+  </div>
+  <h3>Warranties expiring within 60 days</h3>`;
+  if (!expiring.length) h += `<div class="card empty">${items.length ? 'No warranties expiring in the next 60 days.' : 'Nothing here yet.'}</div>`;
+  else h += `<div class="list">${expiring.map(({i, w}) => `<a class="row-item" href="#/item/${i.id}"><div><div class="t">${esc(i.name)}</div><div class="s">${esc(roomName(i))} · expires ${fmtDate(w.expiry)}</div></div>
+      <div class="r">${badge(w)}<div class="s"><strong>${w.days === 0 ? 'Today' : w.days + (w.days === 1 ? ' day' : ' days')}</strong></div></div></a>`).join('')}</div>`;
+  h += `<h3>Value by room</h3>`;
+  if (!rooms.length) h += `<div class="card empty">No rooms yet. <div class="chips"><a class="btn primary" href="#/rooms">Create your first room</a></div></div>`;
+  else h += `<div class="list">${rooms.map(r => {
+    const li = items.filter(i => i.roomId === r.id), m = noPrice(li).length;
+    return `<a class="row-item" href="#/room/${r.id}"><div><div class="t">${esc(r.name)}</div><div class="s">${li.length} item${li.length === 1 ? '' : 's'}${m ? ` · <span style="color:var(--warn);font-weight:600">${m} without price</span>` : ''}</div></div><div class="r"><strong>${money(sum(li))}</strong></div></a>`;
+  }).join('')}</div>`;
+  h += `<footer class="foot"><div>Currency: <select class="in" id="cur">${['SGD','USD','EUR','GBP','CAD','AUD','NZD','JPY','INR','CHF','SEK','MXN','BRL','ZAR'].map(c => `<option ${c === currency ? 'selected' : ''}>${c}</option>`).join('')}</select> (display only)</div>
+  <div style="margin-top:8px">Data is stored on this device only. <button class="btn" id="exp">Export backup</button> <button class="btn" id="imp">Import backup</button></div></footer>`;
+  view.innerHTML = h;
+  $('#cur').onchange = e => { currency = e.target.value; localStorage.setItem('hi.currency', currency); route(); };
+  $('#exp').onclick = exportBackup;
+  $('#imp').onclick = () => $('#fileImport').click();
+}
+
+function viewNoPrice() {
+  const l = noPrice(items).sort((a, b) => a.name.localeCompare(b.name));
+  view.innerHTML = `<a class="crumb" href="#/">← Dashboard</a><h2>Items with no price (${l.length})</h2>` +
+    (l.length ? `<div class="list">${l.map(i => itemRow(i)).join('')}</div>` : '<div class="card empty">All items have a price. 🎉</div>');
+}
+
+function viewRooms() {
+  let h = `<h2>Rooms</h2><form id="newRoom" class="card" style="display:flex;gap:8px"><input class="in" style="margin:0" name="n" placeholder="New room name (e.g. Kitchen)" maxlength="60" required><button class="btn primary">Add room</button></form><div style="height:12px"></div>`;
+  if (!rooms.length) h += `<div class="card empty">Start with a room, then add items to it.<div class="chips">${['Living room','Kitchen','Bedroom','Bathroom','Garage','Office'].map(n => `<button class="chip" data-quick="${n}">+ ${n}</button>`).join('')}</div></div>`;
+  else h += `<div class="list">${rooms.map(r => {
+    const li = items.filter(i => i.roomId === r.id), m = noPrice(li).length;
+    return `<a class="row-item" href="#/room/${r.id}"><div><div class="t">${esc(r.name)}</div><div class="s">${li.length} item${li.length === 1 ? '' : 's'}${m ? ` · ${m} without price` : ''}</div></div><div class="r"><strong>${money(sum(li))}</strong></div></a>`;
+  }).join('')}</div>`;
+  view.innerHTML = h;
+  $('#newRoom').onsubmit = async e => { e.preventDefault(); const n = e.target.n.value; await createRoom(n); route(); };
+  view.querySelectorAll('[data-quick]').forEach(b => b.onclick = async () => { await createRoom(b.dataset.quick); route(); });
+}
+
+async function createRoom(name) {
+  name = (name || '').trim();
+  if (!name) return null;
+  const dup = rooms.find(r => r.name.toLowerCase() === name.toLowerCase());
+  if (dup) { toast('That room already exists'); return dup; }
+  const r = {id: uid(), name};
+  await dbPut('rooms', r); await load(); return r;
+}
+
+function viewRoom(id) {
+  const r = roomById(id);
+  if (!r) { view.innerHTML = '<div class="card empty">Room not found.</div>'; return; }
+  const li = items.filter(i => i.roomId === id).sort((a, b) => a.name.localeCompare(b.name));
+  const m = noPrice(li).length;
+  view.innerHTML = `<a class="crumb" href="#/rooms">← Rooms</a><h2>${esc(r.name)}</h2>
+  <div class="card"><div class="muted small">Recorded value</div><div class="big">${money(sum(li))}</div>
+    <div class="muted small">${li.length} item${li.length === 1 ? '' : 's'}${m ? ` · <strong style="color:var(--warn)">${m} without price</strong>` : ''}</div>
+    <div class="actions" style="margin-top:12px"><a class="btn primary" href="#/add?room=${r.id}">+ Add item here</a><button class="btn" id="ren">Rename</button><button class="btn danger" id="delr">Delete room</button></div></div>
+  <h3>Items</h3>${li.length ? `<div class="list">${li.map(i => itemRow(i)).join('')}</div>` : '<div class="card empty">No items in this room yet.</div>'}`;
+  $('#ren').onclick = async () => {
+    const n = await ask({title: 'Rename room', input: {value: r.name}, ok: 'Save'});
+    if (n === null) return;
+    const name = n.trim(); if (!name) return;
+    if (rooms.some(x => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) return toast('Another room already has that name');
+    await dbPut('rooms', {...r, name}); await load(); toast('Room renamed'); route();
+  };
+  $('#delr').onclick = async () => {
+    const others = rooms.filter(x => x.id !== id);
+    if (!li.length) {
+      if (await ask({title: `Delete “${r.name}”?`, text: 'This room is empty.', ok: 'Delete', danger: true}) === null) return;
+    } else if (!others.length) {
+      return ask({title: 'Can’t delete yet', text: 'This room has items and it is your only room. Add another room first so the items can be moved.', ok: 'OK', cancel: false});
+    } else {
+      const target = await ask({title: `Delete “${r.name}”?`, text: `Move its ${li.length} item${li.length === 1 ? '' : 's'} to:`, select: {options: others.map(o => ({value: o.id, label: o.name}))}, ok: 'Move items & delete', danger: true});
+      if (target === null) return;
+      for (const i of li) await dbPut('items', {...i, roomId: target});
+    }
+    await dbDel('rooms', id); await load(); toast('Room deleted'); location.hash = '#/rooms';
+  };
+}
+
+function viewItem(id) {
+  const i = itemById(id);
+  if (!i) { view.innerHTML = '<div class="card empty">Item not found. <div class="chips"><a class="btn" href="#/">Dashboard</a></div></div>'; return; }
+  const w = warranty(i);
+  const receipt = i.receipt
+    ? `<button class="receipt" id="rimg" aria-label="Enlarge receipt"><img alt="Receipt for ${esc(i.name)}" src="${blobUrl(i.receipt)}"></button>
+       <div class="actions" style="margin-top:10px"><button class="btn" id="enl">🔍 Enlarge</button><button class="btn" id="dl">⬇ Download</button></div>`
+    : `<div class="noreceipt"><div>No receipt photo yet<br><a class="btn primary" style="margin-top:8px" href="#/edit/${i.id}">Add receipt</a></div></div>`;
+  view.innerHTML = `<a class="crumb" href="javascript:history.back()">← Back</a>
+  <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h2 style="margin-bottom:2px">${esc(i.name)}</h2><a href="#/room/${i.roomId}">${esc(roomName(i))}</a></div>${badge(w)}</div>
+  <div class="detail stack" style="margin-top:14px">
+    <div class="card"><h3 style="margin-top:0">Receipt</h3>${receipt}</div>
+    <div class="stack">
+      <div class="card"><h3 style="margin-top:0">Warranty</h3>
+        <dl class="kv">
+          <dt>Status</dt><dd>${esc(w.status)}</dd>
+          <dt>Period</dt><dd>${esc(periodText(i))}</dd>
+          <dt>Purchased</dt><dd>${i.purchaseDate ? fmtDate(parseDate(i.purchaseDate)) : '—'}</dd>
+          <dt>Expires</dt><dd>${w.expiry ? fmtDate(w.expiry) : '—'}</dd>
+          ${w.days !== undefined ? `<dt>Remaining</dt><dd>${esc(daysText(w))}</dd>` : ''}
+        </dl>
+        ${w.note ? `<div class="muted small" style="margin-top:8px">${esc(w.note)}</div>` : ''}
+      </div>
+      <div class="card"><h3 style="margin-top:0">Details</h3>
+        <dl class="kv"><dt>Purchase price</dt><dd>${i.price != null ? money(i.price) : '—'}</dd><dt>Serial number</dt><dd>${i.serial ? esc(i.serial) : '—'}</dd><dt>Room</dt><dd>${esc(roomName(i))}</dd></dl>
+      </div>
+      <div class="actions"><a class="btn primary" href="#/edit/${i.id}">Edit</a><button class="btn" id="mv">Move room</button><button class="btn danger" id="del">Delete</button></div>
+    </div>
+  </div>`;
+  if (i.receipt) { $('#rimg').onclick = $('#enl').onclick = () => openLightbox(i); $('#dl').onclick = () => downloadReceipt(i); }
+  $('#mv').onclick = async () => {
+    const others = rooms.filter(r => r.id !== i.roomId);
+    if (!others.length) return toast('Create another room first');
+    const t = await ask({title: `Move “${i.name}” to`, select: {options: others.map(o => ({value: o.id, label: o.name}))}, ok: 'Move'});
+    if (t === null) return;
+    await dbPut('items', {...i, roomId: t}); await load(); toast('Item moved'); route();
+  };
+  $('#del').onclick = async () => {
+    if (await ask({title: `Delete “${i.name}”?`, text: 'The item and its receipt photo will be permanently removed.', ok: 'Delete', danger: true}) === null) return;
+    const back = i.roomId; await dbDel('items', i.id); await load(); toast('Item deleted'); location.hash = '#/room/' + back;
+  };
+}
+
+function viewForm(id, presetRoom) {
+  const editing = id ? itemById(id) : null;
+  if (id && !editing) { view.innerHTML = '<div class="card empty">Item not found.</div>'; return; }
+  const i = editing || {name: '', roomId: presetRoom && roomById(presetRoom) ? presetRoom : (rooms.length === 1 ? rooms[0].id : ''), wKind: 'unknown'};
+  let receipt = i.receipt || null, receiptName = i.receiptName || '';
+  const roomOpts = `<option value="">Choose a room…</option>` + rooms.map(r => `<option value="${r.id}" ${r.id === i.roomId ? 'selected' : ''}>${esc(r.name)}</option>`).join('') + `<option value="__new">＋ New room…</option>`;
+  view.innerHTML = `<a class="crumb" href="javascript:history.back()">← Back</a><h2>${editing ? 'Edit item' : 'Add item'}</h2>
+  <form id="f" class="card" novalidate>
+    <div class="muted small">Only name and room are required – fill in the rest whenever you can.</div>
+    <label class="f">Item name <span class="req">*</span><input class="in" name="name" value="${esc(i.name)}" maxlength="120" autocomplete="off" placeholder="e.g. Samsung TV"></label>
+    <div class="errmsg" id="e-name" hidden>Please enter a name.</div>
+    <label class="f">Room <span class="req">*</span><select class="in" name="room">${roomOpts}</select></label>
+    <div class="errmsg" id="e-room" hidden>Please choose a room.</div>
+    <div class="two">
+      <label class="f">Purchase date <span class="opt">(optional)</span><input class="in" type="date" name="date" value="${esc(i.purchaseDate || '')}" max="2100-12-31"></label>
+      <label class="f">Purchase price <span class="opt">(optional)</span><input class="in" type="number" name="price" inputmode="decimal" min="0" step="0.01" value="${i.price != null ? i.price : ''}" placeholder="0.00"></label>
+    </div>
+    <label class="f">Serial number <span class="opt">(optional)</span><input class="in" name="serial" value="${esc(i.serial || '')}" maxlength="80" autocomplete="off" autocapitalize="characters"></label>
+    <div class="two">
+      <label class="f">Warranty <span class="opt">(optional)</span><select class="in" name="wkind">
+        <option value="unknown" ${i.wKind === 'unknown' || !i.wKind ? 'selected' : ''}>Not sure / not entered</option>
+        <option value="none" ${i.wKind === 'none' ? 'selected' : ''}>No warranty</option>
+        <option value="months" ${i.wKind === 'months' ? 'selected' : ''}>Months</option>
+        <option value="years" ${i.wKind === 'years' ? 'selected' : ''}>Years</option></select></label>
+      <label class="f" id="wvWrap">Length<input class="in" type="number" name="wvalue" inputmode="decimal" min="0" step="any" value="${i.wValue != null ? i.wValue : ''}" placeholder="e.g. 24"></label>
+    </div>
+    <div class="muted small" id="wnote"></div>
+    <label class="f" style="margin-bottom:0">Receipt photo <span class="opt">(optional)</span></label>
+    <div class="rcpt-pick"><button type="button" class="btn" id="cam">📷 Take photo</button><button type="button" class="btn" id="upl">🖼 Upload image</button></div>
+    <div class="rcpt-prev" id="prev"></div>
+    <div class="actions" style="margin-top:20px"><button class="btn primary" style="flex:1">${editing ? 'Save changes' : 'Save item'}</button><a class="btn" href="javascript:history.back()">Cancel</a></div>
+  </form>`;
+  const f = $('#f');
+  const syncW = () => {
+    const k = f.wkind.value, on = k === 'months' || k === 'years';
+    $('#wvWrap').style.display = on ? '' : 'none';
+    $('#wnote').textContent = on ? 'Expiry is calculated from the purchase date plus this length.' : (k === 'none' ? '' : 'Status will show “Unknown” until a warranty length is entered.');
+  };
+  f.wkind.onchange = syncW; syncW();
+  const drawPrev = () => {
+    $('#prev').innerHTML = receipt ? `<img alt="Receipt preview" src="${blobUrl(receipt)}"><div class="actions" style="margin-top:8px"><button type="button" class="btn" id="rm">Remove photo</button></div>` : '';
+    if (receipt) $('#rm').onclick = () => { receipt = null; receiptName = ''; drawPrev(); };
+  };
+  drawPrev();
+  const pick = async e => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    if (!file.type.startsWith('image/')) return toast('Please choose an image file');
+    toast('Processing photo…');
+    const r = await shrinkImage(file); receipt = r.blob; receiptName = r.name; drawPrev(); toast('Receipt attached');
+  };
+  $('#fileCamera').onchange = pick; $('#fileUpload').onchange = pick;
+  $('#cam').onclick = () => $('#fileCamera').click();
+  $('#upl').onclick = () => $('#fileUpload').click();
+
+  let prevRoom = f.room.value;
+  f.room.onchange = async () => {
+    if (f.room.value !== '__new') { prevRoom = f.room.value; return; }
+    const n = await ask({title: 'New room', input: {placeholder: 'e.g. Kitchen'}, ok: 'Create'});
+    const r = n ? await createRoom(n) : null;
+    if (r) { f.room.innerHTML = `<option value="">Choose a room…</option>` + rooms.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('') + `<option value="__new">＋ New room…</option>`; f.room.value = r.id; prevRoom = r.id; }
+    else f.room.value = prevRoom;
+  };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const name = f.name.value.trim(), roomId = f.room.value;
+    $('#e-name').hidden = !!name; $('#e-room').hidden = !!roomId && roomId !== '__new';
+    f.name.classList.toggle('err', !name); f.room.classList.toggle('err', !roomId || roomId === '__new');
+    if (!name) return f.name.focus();
+    if (!roomId || roomId === '__new') return f.room.focus();
+    const priceStr = f.price.value.trim();
+    const kind = f.wkind.value;
+    const wv = f.wvalue.value.trim();
+    const rec = {
+      ...(editing || {}), id: editing ? editing.id : uid(), name, roomId,
+      purchaseDate: f.date.value || '', price: priceStr === '' || isNaN(+priceStr) || +priceStr < 0 ? null : Math.round(+priceStr * 100) / 100,
+      serial: f.serial.value.trim(), wKind: kind, wValue: (kind === 'months' || kind === 'years') && wv !== '' && +wv > 0 ? +wv : null,
+      receipt: receipt || null, receiptName: receipt ? receiptName : '', updated: Date.now()
+    };
+    if (!editing) rec.created = Date.now();
+    try { await dbPut('items', rec); } catch { return toast('Could not save – storage may be full'); }
+    await load(); toast(editing ? 'Changes saved' : 'Item added');
+    location.hash = '#/item/' + rec.id;
+  };
+  if (!editing) f.name.focus({preventScroll: true});
+}
+
+/* ============================== backup ============================== */
+const toB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
+async function exportBackup() {
+  const out = {app: 'home-inventory', version: 1, exported: new Date().toISOString(), rooms, items: []};
+  for (const i of items) out.items.push({...i, receipt: i.receipt ? await toB64(i.receipt) : null});
+  const blob = new Blob([JSON.stringify(out)], {type: 'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `home-inventory-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+$('#fileImport').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.app !== 'home-inventory') throw 0;
+    if (await ask({title: 'Import backup?', text: `${data.rooms.length} rooms and ${data.items.length} items will be merged in. Records with the same ID are overwritten.`, ok: 'Import'}) === null) return;
+    for (const r of data.rooms) await dbPut('rooms', r);
+    for (const i of data.items) await dbPut('items', {...i, receipt: i.receipt ? await (await fetch(i.receipt)).blob() : null});
+    await load(); toast('Backup imported'); route();
+  } catch { toast('That file is not a valid backup'); }
+};
+
+/* ============================== search ============================== */
+const q = $('#q'), resBox = $('#results'), clearBtn = $('#qclear');
+let hits = [], active = -1;
+function hl(text, terms) {
+  let out = esc(text);
+  for (const t of terms) { if (!t) continue; out = out.replace(new RegExp('(' + esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![^<]*>)', 'ig'), '<mark>$1</mark>'); }
+  return out;
+}
+function runSearch() {
+  const raw = q.value.trim(); clearBtn.style.display = q.value ? 'block' : 'none';
+  if (!raw) return closeResults();
+  const terms = raw.toLowerCase().split(/\s+/);
+  hits = items.map(i => {
+    const name = i.name.toLowerCase(), serial = (i.serial || '').toLowerCase(), room = roomName(i).toLowerCase();
+    const hay = `${name} ${serial} ${room}`;
+    if (!terms.every(t => hay.includes(t))) return null;
+    let score = 0;
+    for (const t of terms) { if (name.startsWith(t)) score += 4; else if (name.includes(t)) score += 3; if (serial.includes(t)) score += 2; if (room.includes(t)) score += 1; }
+    return {i, score};
+  }).filter(Boolean).sort((a, b) => b.score - a.score || a.i.name.localeCompare(b.i.name)).slice(0, 30);
+  active = -1;
+  resBox.innerHTML = hits.length ? hits.map(({i}, n) => {
+    const w = warranty(i);
+    return `<button class="res" role="option" data-n="${n}"><div><div class="n">${hl(i.name, terms)}</div><div class="s">${hl(roomName(i), terms)}${i.serial ? ' · S/N ' + hl(i.serial, terms) : ''}</div></div>
+      <div style="text-align:right">${badge(w)}<div class="s">${w.expiry ? 'Expires ' + fmtDate(w.expiry) : '—'}</div></div></button>`;
+  }).join('') : `<div class="res-empty">No matches for “${esc(raw)}”.</div>`;
+  resBox.classList.add('open'); q.setAttribute('aria-expanded', 'true');
+}
+function closeResults() { resBox.classList.remove('open'); q.setAttribute('aria-expanded', 'false'); active = -1; }
+function choose(n) {
+  const h = hits[n]; if (!h) return;
+  closeResults(); q.value = ''; clearBtn.style.display = 'none'; q.blur();
+  location.hash = '#/item/' + h.i.id;
+}
+q.addEventListener('input', runSearch);
+q.addEventListener('focus', () => { if (q.value.trim()) runSearch(); });
+q.addEventListener('keydown', e => {
+  const btns = [...resBox.querySelectorAll('.res')];
+  if (e.key === 'ArrowDown' && btns.length) { e.preventDefault(); active = (active + 1) % btns.length; }
+  else if (e.key === 'ArrowUp' && btns.length) { e.preventDefault(); active = (active - 1 + btns.length) % btns.length; }
+  else if (e.key === 'Enter') { e.preventDefault(); choose(active >= 0 ? active : 0); return; }
+  else if (e.key === 'Escape') { closeResults(); return; }
+  else return;
+  btns.forEach((b, n) => { b.classList.toggle('active', n === active); if (n === active) b.scrollIntoView({block: 'nearest'}); });
+});
+resBox.addEventListener('click', e => { const b = e.target.closest('.res'); if (b) choose(+b.dataset.n); });
+clearBtn.onclick = () => { q.value = ''; runSearch(); q.focus(); };
+document.addEventListener('click', e => { if (!$('#searchBox').contains(e.target)) closeResults(); });
+
+/* ============================== router ============================== */
+function route() {
+  urls.forEach(URL.revokeObjectURL); urls = [];
+  document.querySelectorAll('.lb').forEach(l => l.remove());
+  const [path, qs = ''] = (location.hash.slice(1) || '/').split('?');
+  const p = new URLSearchParams(qs), seg = path.split('/').filter(Boolean);
+  ['dash', 'add', 'rooms'].forEach(n => $('#nav-' + n).classList.remove('on'));
+  const top = seg[0] || '';
+  if (top === '') { $('#nav-dash').classList.add('on'); viewDashboard(); }
+  else if (top === 'rooms') { $('#nav-rooms').classList.add('on'); viewRooms(); }
+  else if (top === 'room') { $('#nav-rooms').classList.add('on'); viewRoom(seg[1]); }
+  else if (top === 'add') { $('#nav-add').classList.add('on'); viewForm(null, p.get('room')); }
+  else if (top === 'edit') viewForm(seg[1]);
+  else if (top === 'item') viewItem(seg[1]);
+  else if (top === 'list' && seg[1] === 'noprice') viewNoPrice();
+  else { location.hash = '#/'; return; }
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', () => { closeResults(); route(); });
+
+(async function init() {
+  try { db = await openDB(); } catch { view.innerHTML = '<div class="card empty">This browser blocked local storage, so inventory can’t be saved. Try a normal (non-private) window.</div>'; return; }
+  await load();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  route();
+})();
+</script>
+</body>
+</html>
